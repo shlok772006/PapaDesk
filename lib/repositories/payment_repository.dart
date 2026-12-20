@@ -61,6 +61,20 @@ class PaymentRepository {
         );
   }
 
+  /// Returns a live stream of payments on or after [start] (newest first).
+  /// Avoids a frozen upper bound so newly recorded payments appear immediately.
+  Stream<List<Payment>> getPaymentsSince(DateTime start) {
+    return _paymentsCollection
+        .where('paymentDate', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .orderBy('paymentDate', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Payment.fromFirestore(doc))
+              .toList(),
+        );
+  }
+
   /// Returns a live stream of payments within a date range.
   Stream<List<Payment>> getPaymentsForDateRange(DateTime start, DateTime end) {
     return _paymentsCollection

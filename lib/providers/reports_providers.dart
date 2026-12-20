@@ -30,7 +30,7 @@ class TopProductEntry {
 /// Stream provider for fetching and aggregating reports data in a date range.
 final reportsProvider = StreamProvider.family<ReportData, DateTimeRange>((ref, range) {
   final salesRepo = ref.watch(saleRepositoryProvider);
-  final productsAsync = ref.watch(productsProvider);
+  final productsAsync = ref.watch(allProductsProvider);
 
   // Stream of sales in range
   final salesStream = salesRepo.getSalesForDateRange(range.start, range.end);

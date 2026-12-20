@@ -116,11 +116,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> with SingleTicker
                 if (report.topProducts.isEmpty)
                   _buildEmptyState('No items sold in this period')
                 else
-                  ...report.topProducts.map(
-                    (item) => _buildTopProductTile(
-                      item,
-                      report.topProducts.isNotEmpty ? report.topProducts.first.revenue : 1.0,
-                    ),
+                  Builder(
+                    builder: (_) {
+                      final maxRevenue = report.topProducts
+                          .map((e) => e.revenue)
+                          .reduce((a, b) => a > b ? a : b);
+                      return Column(
+                        children: report.topProducts
+                            .map((item) => _buildTopProductTile(item, maxRevenue))
+                            .toList(),
+                      );
+                    },
                   ),
 
                 const SizedBox(height: 24),
@@ -235,7 +241,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> with SingleTicker
     final revenue = report.totalRevenue;
     final profit = report.totalProfit;
 
-    final profitPercent = revenue > 0 ? (profit / revenue * 100).clamp(0.0, 100.0) : 0.0;
+    final rawMargin = revenue > 0 ? (profit / revenue * 100) : 0.0;
+    final isLoss = profit < 0;
+    final profitPercent = rawMargin.clamp(0.0, 100.0);
     final cogsPercent = 100.0 - profitPercent;
 
     return Card(
@@ -257,11 +265,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> with SingleTicker
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  '${profitPercent.toStringAsFixed(1)}% Profit Margin',
+                  isLoss
+                      ? '${rawMargin.toStringAsFixed(1)}% Loss'
+                      : '${rawMargin.toStringAsFixed(1)}% Profit Margin',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Colors.green[800],
+                    color: isLoss ? Colors.red[700] : Colors.green[800],
                   ),
                 ),
               ],
@@ -292,16 +302,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> with SingleTicker
                     children: [
                       if (profitPercent > 0)
                         Expanded(
-                          flex: (profitPercent * 10).toInt(),
+                          flex: (profitPercent * 10).round().clamp(1, 1000),
                           child: Container(
                             color: Colors.green,
                           ),
                         ),
                       if (cogsPercent > 0)
                         Expanded(
-                          flex: (cogsPercent * 10).toInt(),
+                          flex: (cogsPercent * 10).round().clamp(1, 1000),
                           child: Container(
-                            color: Colors.orange[300],
+                            color: isLoss ? Colors.red[300] : Colors.orange[300],
                           ),
                         ),
                     ],
@@ -315,16 +325,38 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> with SingleTicker
                 children: [
                   Row(
                     children: [
-                      Container(width: 12, height: 12, decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(3))),
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: isLoss ? Colors.red[300] : Colors.green,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Text('Profit: ${profitPercent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                      Text(
+                        isLoss
+                            ? 'Loss: ${rawMargin.toStringAsFixed(1)}%'
+                            : 'Profit: ${rawMargin.toStringAsFixed(1)}%',
+                        style: const TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
                     ],
                   ),
                   Row(
                     children: [
-                      Container(width: 12, height: 12, decoration: BoxDecoration(color: Colors.orange[300], borderRadius: BorderRadius.circular(3))),
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Colors.orange[300],
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
                       const SizedBox(width: 6),
-                      Text('Cost of Goods: ${cogsPercent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                      Text(
+                        'Cost of Goods: ${revenue > 0 ? ((revenue - profit) / revenue * 100).toStringAsFixed(1) : '0.0'}%',
+                        style: const TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
                     ],
                   ),
                 ],

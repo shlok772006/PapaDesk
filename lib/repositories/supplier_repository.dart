@@ -75,6 +75,20 @@ class SupplierRepository {
     return paymentDocRef.id;
   }
 
+  /// Streams supplier payments on or after [start] (newest first).
+  Stream<List<SupplierPayment>> getSupplierPaymentsSince(DateTime start) {
+    return _firestore
+        .collection('supplier_payments')
+        .where('paymentDate', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .orderBy('paymentDate', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => SupplierPayment.fromFirestore(doc))
+              .toList(),
+        );
+  }
+
   /// Streams payments made to a specific supplier (newest first).
   Stream<List<SupplierPayment>> getSupplierPayments(String supplierId) {
     return _firestore

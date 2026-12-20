@@ -87,6 +87,19 @@ class SaleRepository {
         );
   }
 
+  /// Returns a live stream of sales on or after [start] (newest first).
+  /// Avoids a frozen upper bound so newly recorded sales appear immediately.
+  Stream<List<Sale>> getSalesSince(DateTime start) {
+    return _salesCollection
+        .where('saleDate', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .orderBy('saleDate', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.docs.map((doc) => Sale.fromFirestore(doc)).toList(),
+        );
+  }
+
   /// Returns a live stream of sales within a date range.
   /// Used for reports (weekly, monthly, yearly views).
   Stream<List<Sale>> getSalesForDateRange(DateTime start, DateTime end) {

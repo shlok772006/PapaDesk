@@ -98,6 +98,21 @@ class PurchaseRepository {
         );
   }
 
+  /// Returns a live stream of purchases on or after [start] (newest first).
+  /// Avoids a frozen upper bound so newly recorded purchases appear immediately.
+  Stream<List<Purchase>> getPurchasesSince(DateTime start) {
+    return _purchasesCollection
+        .where('purchaseDate',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .orderBy('purchaseDate', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Purchase.fromFirestore(doc))
+              .toList(),
+        );
+  }
+
   /// Returns a live stream of purchases within a date range.
   Stream<List<Purchase>> getPurchasesForDateRange(
       DateTime start, DateTime end) {

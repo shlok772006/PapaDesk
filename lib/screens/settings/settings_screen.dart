@@ -242,6 +242,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _invalidateAllDataProviders() {
     ref.invalidate(customersProvider);
+    ref.invalidate(allProductsProvider);
     ref.invalidate(productsProvider);
     ref.invalidate(lowStockProductsProvider);
     ref.invalidate(suppliersProvider);
@@ -249,6 +250,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.invalidate(recentPaymentsStreamProvider);
     ref.invalidate(recentSalesStreamProvider);
     ref.invalidate(recentPurchasesStreamProvider);
+    ref.invalidate(recentSupplierPaymentsStreamProvider);
     ref.invalidate(recentTransactionsProvider);
   }
 

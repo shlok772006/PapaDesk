@@ -2,6 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product.dart';
 import 'repository_providers.dart';
 
+/// Unfiltered live stream of all products (including sold-out one-off items).
+/// Used by reports so historic cost fallbacks remain available after sell-out.
+final allProductsProvider = StreamProvider<List<Product>>((ref) {
+  final repo = ref.watch(productRepositoryProvider);
+  return repo.getProducts();
+});
+
 /// Live stream of active products, ordered by name.
 /// Excludes one-off/second-hand items that have been sold out.
 final productsProvider = StreamProvider<List<Product>>((ref) {

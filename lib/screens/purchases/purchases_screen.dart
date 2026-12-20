@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/purchase.dart';
 import '../../models/supplier.dart';
 import '../../models/product.dart';
-import '../../providers/repository_providers.dart';
+import '../../providers/payment_providers.dart';
 import '../../providers/supplier_providers.dart';
 import '../../providers/product_providers.dart';
 import '../../providers/role_provider.dart';
@@ -17,9 +17,7 @@ class PurchasesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.watch(purchaseRepositoryProvider);
-    final now = DateTime.now();
-    final thirtyDaysAgo = now.subtract(const Duration(days: 30));
+    final purchasesAsync = ref.watch(recentPurchasesStreamProvider);
 
     final currencyFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final dateFormat = DateFormat('dd MMM, hh:mm a');
@@ -32,23 +30,15 @@ class PurchasesScreen extends ConsumerWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
-      body: StreamBuilder<List<Purchase>>(
-        stream: repo.getPurchasesForDateRange(thirtyDaysAgo, now),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Error: ${snapshot.error}',
-                style: const TextStyle(fontSize: 16),
-              ),
-            );
-          }
-
-          final purchases = snapshot.data ?? [];
-
+      body: purchasesAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Text(
+            'Error: $error',
+            style: const TextStyle(fontSize: 16),
+          ),
+        ),
+        data: (purchases) {
           if (purchases.isEmpty) {
             return Center(
               child: Column(

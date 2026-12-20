@@ -45,36 +45,34 @@ class BackupHelper {
     return value;
   }
 
+  /// Fetches all documents from [name], preferring server (with timeout)
+  /// so partial local caches never silently truncate backups, and falling
+  /// back to local cache when offline.
+  static Future<List<Map<String, dynamic>>> _getCollectionData(String name) async {
+    final db = FirebaseFirestore.instance;
+    QuerySnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await db
+          .collection(name)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
+    } catch (e) {
+      debugPrint('BackupHelper server fetch failed for $name, using cache: $e');
+      snap = await db.collection(name).get(const GetOptions(source: Source.cache));
+    }
+    return snap.docs.map((doc) {
+      final data = doc.data();
+      data['id'] = doc.id; // Embed document ID so it can be restored exactly
+      return _serializeValue(data) as Map<String, dynamic>;
+    }).toList();
+  }
+
   /// Generates a Base64-encoded backup code of all Firestore documents.
   static Future<String> generateBackupCode() async {
-    final db = FirebaseFirestore.instance;
-
-    Future<List<Map<String, dynamic>>> getCollectionData(String name) async {
-      QuerySnapshot<Map<String, dynamic>> snap;
-      try {
-        // Try cache first — guaranteed to work offline
-        snap = await db.collection(name).get(const GetOptions(source: Source.cache));
-      } catch (_) {
-        // Cache miss (e.g., collection never loaded) — fall back to server
-        snap = await db.collection(name).get(const GetOptions(source: Source.server));
-      }
-      return snap.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id; // Embed document ID so it can be restored exactly
-        return _serializeValue(data) as Map<String, dynamic>;
-      }).toList();
-    }
-
     final backupMap = {
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
-      'customers': await getCollectionData('customers'),
-      'products': await getCollectionData('products'),
-      'sales': await getCollectionData('sales'),
-      'payments': await getCollectionData('payments'),
-      'purchases': await getCollectionData('purchases'),
-      'suppliers': await getCollectionData('suppliers'),
-      'supplier_payments': await getCollectionData('supplier_payments'),
+      for (final name in dataCollections) name: await _getCollectionData(name),
     };
 
     final jsonStr = jsonEncode(backupMap);
@@ -199,34 +197,10 @@ class BackupHelper {
 
   /// Exports the backup to a JSON file and opens the system share sheet.
   static Future<void> exportBackupToFile() async {
-    final db = FirebaseFirestore.instance;
-
-    Future<List<Map<String, dynamic>>> getCollectionData(String name) async {
-      QuerySnapshot<Map<String, dynamic>> snap;
-      try {
-        // Try cache first — guaranteed to work offline
-        snap = await db.collection(name).get(const GetOptions(source: Source.cache));
-      } catch (_) {
-        // Cache miss — fall back to server
-        snap = await db.collection(name).get(const GetOptions(source: Source.server));
-      }
-      return snap.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return _serializeValue(data) as Map<String, dynamic>;
-      }).toList();
-    }
-
     final backupMap = {
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
-      'customers': await getCollectionData('customers'),
-      'products': await getCollectionData('products'),
-      'sales': await getCollectionData('sales'),
-      'payments': await getCollectionData('payments'),
-      'purchases': await getCollectionData('purchases'),
-      'suppliers': await getCollectionData('suppliers'),
-      'supplier_payments': await getCollectionData('supplier_payments'),
+      for (final name in dataCollections) name: await _getCollectionData(name),
     };
 
     final jsonStr = jsonEncode(backupMap);

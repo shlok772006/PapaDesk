@@ -42,7 +42,7 @@ class _NewPaymentScreenState extends ConsumerState<NewPaymentScreen> {
   }
 
   Future<void> _savePayment() async {
-    final amountText = _amountController.text.trim();
+    final amountText = _amountController.text.trim().replaceAll(',', '');
     final amount = double.tryParse(amountText);
 
     if (amount == null || amount <= 0) {
@@ -53,6 +53,39 @@ class _NewPaymentScreenState extends ConsumerState<NewPaymentScreen> {
         ),
       );
       return;
+    }
+
+    final pending = _selectedCustomer!.pendingAmount;
+    if (amount > pending) {
+      final formattedAmount = _currencyFormat.format(amount);
+      final formattedPending = _currencyFormat.format(pending);
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text(
+            'Amount Higher Than Due',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            'You entered $formattedAmount, which is more than '
+            '${_selectedCustomer!.name}\'s current due of $formattedPending.\n\n'
+            'Record this anyway as an advance credit?',
+            style: const TextStyle(fontSize: 15),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.orange[800]),
+              child: const Text('Record Anyway'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
     }
 
     setState(() => _saving = true);

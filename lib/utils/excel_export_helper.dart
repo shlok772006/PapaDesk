@@ -100,16 +100,18 @@ class ExcelExportHelper {
 
   // ─── Firestore Helpers ───────────────────────────────────────
 
-  /// Fetches all documents from [collectionName], trying cache first
-  /// for offline reliability.
+  /// Fetches all documents from [collectionName], preferring server (with timeout)
+  /// so partial local caches never silently omit rows, and falling back to
+  /// local cache when offline.
   static Future<List<Map<String, dynamic>>> _getCollectionData(String collectionName) async {
     QuerySnapshot<Map<String, dynamic>> snap;
     try {
-      // Cache first — works offline
-      snap = await _db.collection(collectionName).get(const GetOptions(source: Source.cache));
+      snap = await _db
+          .collection(collectionName)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
     } catch (_) {
-      // Cache miss — try server
-      snap = await _db.collection(collectionName).get(const GetOptions(source: Source.server));
+      snap = await _db.collection(collectionName).get(const GetOptions(source: Source.cache));
     }
     return snap.docs.map((doc) {
       final data = doc.data();

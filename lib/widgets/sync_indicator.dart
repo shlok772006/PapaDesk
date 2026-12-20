@@ -12,6 +12,20 @@ class SyncIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.shrink();
+    if (!hasPendingWrites) {
+      return const SizedBox.shrink();
+    }
+
+    return Tooltip(
+      message: 'Saved on phone — will sync when online',
+      child: Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Icon(
+          Icons.cloud_upload_outlined,
+          size: 16,
+          color: Colors.orange[700],
+        ),
+      ),
+    );
   }
 }

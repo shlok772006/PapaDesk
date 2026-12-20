@@ -269,10 +269,16 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen> {
                 style: const TextStyle(fontSize: 14),
               ),
               trailing: TextButton(
-                onPressed: () => setState(() {
-                  _selectedCustomer = null;
-                  _cartItems.clear();
-                }),
+                onPressed: () {
+                  for (final item in _cartItems) {
+                    item.priceController.dispose();
+                  }
+                  setState(() {
+                    _selectedCustomer = null;
+                    _cartItems.clear();
+                    _paidController.clear();
+                  });
+                },
                 child: const Text('Change', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),

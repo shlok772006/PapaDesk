@@ -43,23 +43,33 @@ class PurchaseRepository {
     }
 
     // 3. Increment stock and update Weighted Average Cost for each product.
-    for (final item in purchase.items) {
+    // Read cache-only in parallel so offline purchases never block waiting on server.
+    final snapshots = await Future.wait(
+      purchase.items.map((item) async {
+        final productRef = _firestore.collection('products').doc(item.productId);
+        try {
+          return await productRef.get(const GetOptions(source: Source.cache));
+        } catch (e) {
+          debugPrint('PurchaseRepository WAC cache miss for ${item.productId}: $e');
+          return null;
+        }
+      }),
+    );
+
+    for (var i = 0; i < purchase.items.length; i++) {
+      final item = purchase.items[i];
+      if (item.quantity <= 0) continue;
+
       final productRef = _firestore.collection('products').doc(item.productId);
-      
-      DocumentSnapshot<Map<String, dynamic>>? productSnapshot;
-      try {
-        productSnapshot = await productRef.getOfflineSafe();
-      } catch (_) {
-        // Offline cache fallback is handled automatically by offline safe extension
-      }
-      
+      final productSnapshot = snapshots[i];
+
       double newAverageCost = item.unitCost;
       if (productSnapshot != null && productSnapshot.exists) {
         final productData = productSnapshot.data();
         if (productData != null) {
           final int oldStock = (productData['currentStock'] as num?)?.toInt() ?? 0;
           final double oldCost = (productData['purchasePrice'] as num?)?.toDouble() ?? 0.0;
-          
+
           if (oldStock > 0) {
             final double totalOldValue = oldStock * oldCost;
             final double totalNewValue = item.quantity * item.unitCost;

@@ -416,105 +416,154 @@ class SupplierDetailScreen extends ConsumerWidget {
   }
 
   void _showRecordPaymentDialog(BuildContext context, WidgetRef ref, Supplier supplier) {
-    final formKey = GlobalKey<FormState>();
-    final amountController = TextEditingController();
-    String method = 'cash';
-
     showDialog(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text('Pay ${supplier.name}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              content: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: amountController,
-                      decoration: const InputDecoration(
-                        labelText: 'Payment Amount *',
-                        prefixText: '₹ ',
-                        border: OutlineInputBorder(),
-                      ),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Please enter amount';
-                        final numVal = double.tryParse(val);
-                        if (numVal == null || numVal <= 0) return 'Please enter a valid positive amount';
-                        if (numVal > supplier.pendingAmount) return 'Amount exceeds total balance we owe!';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Payment Method:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: method,
-                      decoration: const InputDecoration(border: OutlineInputBorder()),
-                      items: const [
-                        DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                        DropdownMenuItem(value: 'upi', child: Text('UPI')),
-                        DropdownMenuItem(value: 'net_banking', child: Text('Net Banking')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDialogState(() => method = val);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel', style: TextStyle(fontSize: 16)),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    if (!formKey.currentState!.validate()) return;
-                    final amount = double.parse(amountController.text.trim());
-                    final userId = ref.read(currentUserIdProvider);
+      builder: (_) => _SupplierPaymentDialog(supplier: supplier),
+    );
+  }
+}
 
-                    final payment = SupplierPayment(
-                      id: '',
-                      supplierId: supplier.id,
-                      amount: amount,
-                      paymentDate: DateTime.now(),
-                      method: method,
-                      createdBy: userId,
-                    );
+class _SupplierPaymentDialog extends ConsumerStatefulWidget {
+  final Supplier supplier;
 
-                    try {
-                      await ref.read(supplierRepositoryProvider).recordSupplierPayment(payment);
-                      if (context.mounted) {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Payment recorded successfully ✓'), backgroundColor: Colors.green),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error saving payment: $e'), backgroundColor: Colors.red),
-                        );
-                      }
-                    }
-                  },
-                  child: const Text('Confirm Pay', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            );
-          },
+  const _SupplierPaymentDialog({required this.supplier});
+
+  @override
+  ConsumerState<_SupplierPaymentDialog> createState() => _SupplierPaymentDialogState();
+}
+
+class _SupplierPaymentDialogState extends ConsumerState<_SupplierPaymentDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _amountController = TextEditingController();
+  String _method = 'cash';
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    final amount = double.parse(_amountController.text.trim().replaceAll(',', ''));
+    final userId = ref.read(currentUserIdProvider);
+
+    final payment = SupplierPayment(
+      id: '',
+      supplierId: widget.supplier.id,
+      amount: amount,
+      paymentDate: DateTime.now(),
+      method: _method,
+      createdBy: userId,
+    );
+
+    try {
+      await ref.read(supplierRepositoryProvider).recordSupplierPayment(payment);
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Payment recorded successfully ✓'),
+            backgroundColor: Colors.green,
+          ),
         );
-      },
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving payment: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Pay ${widget.supplier.name}',
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _amountController,
+              decoration: const InputDecoration(
+                labelText: 'Payment Amount *',
+                prefixText: '₹ ',
+                border: OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (val) {
+                if (val == null || val.trim().isEmpty) return 'Please enter amount';
+                final numVal = double.tryParse(val.trim().replaceAll(',', ''));
+                if (numVal == null || numVal <= 0) {
+                  return 'Please enter a valid positive amount';
+                }
+                if (numVal > widget.supplier.pendingAmount) {
+                  return 'Amount exceeds total balance we owe!';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Payment Method:',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey),
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _method,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                DropdownMenuItem(value: 'upi', child: Text('UPI')),
+                DropdownMenuItem(value: 'net_banking', child: Text('Net Banking')),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (val) {
+                      if (val != null) {
+                        setState(() => _method = val);
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel', style: TextStyle(fontSize: 16)),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text(
+                  'Confirm Pay',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+        ),
+      ],
     );
   }
 }

@@ -153,22 +153,25 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
     );
 
     if (confirmed == true) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(this.context);
+      final navigator = Navigator.of(this.context);
       setState(() => _saving = true);
       try {
         final repo = ref.read(productRepositoryProvider);
         await repo.deleteProduct(widget.product!.id);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             const SnackBar(
               content: Text('Product deleted ✓'),
               backgroundColor: Colors.green,
             ),
           );
-          Navigator.of(context).pop();
+          navigator.pop();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text('Error deleting product: $e'),
               backgroundColor: Colors.red,
@@ -199,7 +202,7 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
               tooltip: 'Delete Product',
-              onPressed: () => _confirmDelete(context),
+              onPressed: _saving ? null : () => _confirmDelete(context),
             ),
         ],
       ),

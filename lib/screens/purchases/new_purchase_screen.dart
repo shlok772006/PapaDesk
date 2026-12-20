@@ -571,11 +571,11 @@ class _PurchaseItemTile extends StatelessWidget {
     );
   }
 
-  void _editCost(BuildContext context) {
+  Future<void> _editCost(BuildContext context) async {
     final controller = TextEditingController(text: item.unitCost.toStringAsFixed(0));
-    showDialog(
+    await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: Text('Cost: ${item.product.name}'),
         content: TextField(
           controller: controller,
@@ -589,7 +589,7 @@ class _PurchaseItemTile extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -598,13 +598,14 @@ class _PurchaseItemTile extends StatelessWidget {
               if (newCost != null && newCost >= 0) {
                 onCostChanged(newCost);
               }
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
             },
             child: const Text('Update'),
           ),
         ],
       ),
     );
+    controller.dispose();
   }
 }
 

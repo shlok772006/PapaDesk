@@ -377,12 +377,14 @@ class _SaleTile extends ConsumerWidget {
           FilledButton(
             onPressed: () {
               final repo = ref.read(saleRepositoryProvider);
+              final messenger = ScaffoldMessenger.of(context);
+              final sheetNavigator = Navigator.of(context);
               repo.deleteSale(sale);
-              
+
               Navigator.of(dialogCtx).pop(); // close dialog
-              Navigator.of(context).pop();    // close bottom sheet
-              
-              ScaffoldMessenger.of(context).showSnackBar(
+              sheetNavigator.pop();          // close bottom sheet
+
+              messenger.showSnackBar(
                 const SnackBar(
                   content: Text('Sale deleted successfully ✓'),
                   backgroundColor: Colors.green,

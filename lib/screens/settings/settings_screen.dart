@@ -469,6 +469,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    final textSize = ref.watch(appTextSizeProvider);
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
@@ -596,6 +597,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onChanged: (val) {
                 ref.read(themeModeProvider.notifier).toggleTheme();
               },
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Text Size selector (safe clamped scaling for readability)
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: Colors.grey[200]!),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.text_fields, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Text Size',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    textSize == AppTextSize.auto
+                        ? 'Matches phone display size (safely limited so screens stay neat).'
+                        : 'Saved for this phone only.',
+                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: AppTextSize.values.map((size) {
+                      return ChoiceChip(
+                        label: Text(size.label),
+                        selected: textSize == size,
+                        onSelected: (selected) {
+                          if (selected) {
+                            ref.read(textSizeOverrideProvider.notifier).setTextSize(size);
+                          }
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Preview: Sale saved — ₹1,250',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           

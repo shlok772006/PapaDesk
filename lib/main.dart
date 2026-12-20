@@ -51,11 +51,25 @@ class PapaDeskApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final textSize = ref.watch(appTextSizeProvider);
 
     return MaterialApp(
       title: 'PapaDesk',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        final scaler = textSize.scaleFactor != null
+            ? TextScaler.linear(textSize.scaleFactor!)
+            : mediaQuery.textScaler.clamp(
+                minScaleFactor: 0.90,
+                maxScaleFactor: 1.22,
+              );
+        return MediaQuery(
+          data: mediaQuery.copyWith(textScaler: scaler),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,

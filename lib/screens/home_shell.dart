@@ -7,6 +7,7 @@ import 'ledger/ledger_screen.dart';
 import 'inventory/inventory_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../providers/auth_providers.dart';
 import 'onboarding/onboarding_overlay.dart';
@@ -35,7 +36,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Future<void> _initSilentAuth() async {
     if (FirebaseAuth.instance.currentUser == null) {
       try {
-        await FirebaseAuth.instance.signInAnonymously();
+        final cred = await FirebaseAuth.instance.signInAnonymously();
+        final uid = cred.user?.uid;
+        // If onboarding was dismissed before silent sign-in completed,
+        // persist the flag under the real UID so it won't reappear next launch.
+        if (uid != null && _onboardingDismissed) {
+          FirebaseFirestore.instance.collection('users').doc(uid).set({
+            'onboarded': true,
+          }, SetOptions(merge: true)).catchError((e) {
+            debugPrint('Failed to sync onboarding status for $uid: $e');
+          });
+        }
       } catch (e) {
         debugPrint('Silent anonymous sign-in failed: $e');
       }

@@ -151,11 +151,24 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen> {
 
     final total = _totalAmount;
     final paidAmountText = _paidController.text.trim();
-    final paidAmount = paidAmountText.isEmpty ? total : (double.tryParse(paidAmountText) ?? 0.0);
+    final double paidAmount;
+    if (paidAmountText.isEmpty) {
+      paidAmount = total;
+    } else {
+      final parsed = double.tryParse(paidAmountText.replaceAll(',', ''));
+      if (parsed == null) {
+        _showError('Please enter a valid number for amount paid');
+        return;
+      }
+      paidAmount = parsed;
+    }
 
-    // M5 fix: Reject negative paid amounts
     if (paidAmount < 0) {
       _showError('Amount paid cannot be negative');
+      return;
+    }
+    if (paidAmount > total) {
+      _showError('Amount paid cannot exceed total amount');
       return;
     }
 

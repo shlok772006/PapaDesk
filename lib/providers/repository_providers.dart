@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'auth_providers.dart';
 import '../repositories/customer_repository.dart';
 import '../repositories/product_repository.dart';
 import '../repositories/supplier_repository.dart';
@@ -22,8 +23,8 @@ final authProvider = Provider<FirebaseAuth>((ref) {
 /// Returns the current user's UID, or 'anonymous' if not logged in.
 /// Used as the `createdBy` field on sales, payments, and purchases.
 final currentUserIdProvider = Provider<String>((ref) {
-  final auth = ref.watch(authProvider);
-  return auth.currentUser?.uid ?? 'anonymous';
+  final authState = ref.watch(authStateProvider);
+  return authState.value?.uid ?? 'anonymous';
 });
 
 // ── Repository providers ──────────────────────────────────────────────

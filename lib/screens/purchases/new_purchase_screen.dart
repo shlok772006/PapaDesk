@@ -98,11 +98,29 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
     }
 
     final total = _totalCost;
-    final paidAmountText = _paidController.text.trim();
-    final paidAmount = paidAmountText.isEmpty ? total : (double.tryParse(paidAmountText) ?? 0.0);
+    final double paidAmount;
+    if (_paymentMethod == 'none') {
+      paidAmount = 0.0;
+    } else {
+      final paidAmountText = _paidController.text.trim();
+      if (paidAmountText.isEmpty) {
+        paidAmount = total;
+      } else {
+        final parsed = double.tryParse(paidAmountText.replaceAll(',', ''));
+        if (parsed == null) {
+          _showError('Please enter a valid number for amount paid');
+          return;
+        }
+        paidAmount = parsed;
+      }
+    }
 
     if (paidAmount < 0) {
       _showError('Amount paid cannot be negative');
+      return;
+    }
+    if (paidAmount > total) {
+      _showError('Amount paid cannot exceed total cost');
       return;
     }
 
@@ -301,6 +319,7 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _paidController,
+                      enabled: _paymentMethod != 'none',
                       decoration: InputDecoration(
                         labelText: 'Amount Paid Now',
                         prefixText: '₹ ',
@@ -309,7 +328,9 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        helperText: 'Leave empty for full payment',
+                        helperText: _paymentMethod == 'none'
+                            ? 'Unpaid purchase (₹0 paid)'
+                            : 'Leave empty for full payment',
                       ),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -330,21 +351,42 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                           label: const Text('Cash'),
                           selected: _paymentMethod == 'cash',
                           onSelected: (selected) {
-                            if (selected) setState(() => _paymentMethod = 'cash');
+                            if (selected) {
+                              setState(() {
+                                if (_paymentMethod == 'none' && _paidController.text.trim() == '0') {
+                                  _paidController.clear();
+                                }
+                                _paymentMethod = 'cash';
+                              });
+                            }
                           },
                         ),
                         ChoiceChip(
                           label: const Text('UPI'),
                           selected: _paymentMethod == 'upi',
                           onSelected: (selected) {
-                            if (selected) setState(() => _paymentMethod = 'upi');
+                            if (selected) {
+                              setState(() {
+                                if (_paymentMethod == 'none' && _paidController.text.trim() == '0') {
+                                  _paidController.clear();
+                                }
+                                _paymentMethod = 'upi';
+                              });
+                            }
                           },
                         ),
                         ChoiceChip(
                           label: const Text('Net Banking'),
                           selected: _paymentMethod == 'net_banking',
                           onSelected: (selected) {
-                            if (selected) setState(() => _paymentMethod = 'net_banking');
+                            if (selected) {
+                              setState(() {
+                                if (_paymentMethod == 'none' && _paidController.text.trim() == '0') {
+                                  _paidController.clear();
+                                }
+                                _paymentMethod = 'net_banking';
+                              });
+                            }
                           },
                         ),
                         ChoiceChip(

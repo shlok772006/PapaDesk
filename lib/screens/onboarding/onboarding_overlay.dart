@@ -47,7 +47,9 @@ class _OnboardingOverlayState extends State<OnboardingOverlay> {
     // Don't await — dismiss overlay immediately via local state (H8 fix).
     FirebaseFirestore.instance.collection('users').doc(uid).set({
       'onboarded': true,
-    }, SetOptions(merge: true)).catchError((e) {});
+    }, SetOptions(merge: true)).catchError((e) {
+      debugPrint('Failed to save onboarding status for $uid: $e');
+    });
     widget.onDismiss();
   }
 

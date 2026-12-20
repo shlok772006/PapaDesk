@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/payment.dart';
 import '../utils/offline_extension.dart';
 
@@ -41,7 +42,7 @@ class PaymentRepository {
 
     // Execute batch commit in the background to prevent network latency from blocking the UI
     batch.commit().catchError((e) {
-      // Background sync handles persistence/retries automatically
+      debugPrint('PaymentRepository.recordPayment failed: $e');
     });
     return paymentDocRef.id;
   }

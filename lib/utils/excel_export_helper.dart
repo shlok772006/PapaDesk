@@ -32,7 +32,7 @@ class ExcelExportHelper {
       _getCollectionData('sales'),          // 0
       _getCollectionData('payments'),       // 1
       _getCollectionData('purchases'),      // 2
-      _getCollectionData('supplierPayments'), // 3
+      _getCollectionData('supplier_payments'), // 3
       _getCollectionData('customers'),      // 4
       _getCollectionData('products'),       // 5
       _getCollectionData('suppliers'),      // 6

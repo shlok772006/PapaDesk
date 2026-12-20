@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/product.dart';
 import '../utils/offline_extension.dart';
 
@@ -20,7 +21,9 @@ class ProductRepository {
   /// this is a one-time setup convenience for existing inventory.
   Future<String> addProduct(Product product) async {
     final docRef = _collection.doc();
-    docRef.set(product.toFirestore()).catchError((e) {});
+    docRef.set(product.toFirestore()).catchError((e) {
+      debugPrint('ProductRepository.addProduct failed: $e');
+    });
     return docRef.id;
   }
 
@@ -59,12 +62,16 @@ class ProductRepository {
   Future<void> updateProduct(String id, Map<String, dynamic> fields) async {
     // Safety: strip out currentStock if accidentally included.
     fields.remove('currentStock');
-    _collection.doc(id).update(fields).catchError((e) {});
+    _collection.doc(id).update(fields).catchError((e) {
+      debugPrint('ProductRepository.updateProduct($id) failed: $e');
+    });
   }
 
   /// Deletes a product.
   Future<void> deleteProduct(String id) async {
-    _collection.doc(id).delete().catchError((e) {});
+    _collection.doc(id).delete().catchError((e) {
+      debugPrint('ProductRepository.deleteProduct($id) failed: $e');
+    });
   }
 
 

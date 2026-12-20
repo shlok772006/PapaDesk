@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/customer.dart';
 import '../utils/offline_extension.dart';
 
@@ -19,7 +20,9 @@ class CustomerRepository {
   /// Uses fire-and-forget pattern for offline compatibility (AGENTS.md constraint #2).
   Future<String> addCustomer(Customer customer) async {
     final docRef = _collection.doc();
-    docRef.set(customer.toFirestore()).catchError((e) {});
+    docRef.set(customer.toFirestore()).catchError((e) {
+      debugPrint('CustomerRepository.addCustomer failed: $e');
+    });
     return docRef.id;
   }
 
@@ -59,13 +62,17 @@ class CustomerRepository {
     // Safety: strip out aggregate fields if they were accidentally included.
     fields.remove('totalPurchases');
     fields.remove('pendingAmount');
-    _collection.doc(id).update(fields).catchError((e) {});
+    _collection.doc(id).update(fields).catchError((e) {
+      debugPrint('CustomerRepository.updateCustomer($id) failed: $e');
+    });
   }
 
   /// Deletes a customer. Use with caution — only for cleanup of
   /// test data or customers with zero transactions.
   Future<void> deleteCustomer(String id) async {
-    _collection.doc(id).delete().catchError((e) {});
+    _collection.doc(id).delete().catchError((e) {
+      debugPrint('CustomerRepository.deleteCustomer($id) failed: $e');
+    });
   }
 
   /// Returns a DocumentReference for use in batched writes

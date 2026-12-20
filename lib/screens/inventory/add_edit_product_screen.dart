@@ -85,7 +85,6 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
             'name': name,
             'category': category,
             'purchasePrice': purchasePrice,
-            'sellingPrice': sellingPrice,
             'minStock': minStock,
             'imageBase64': _imageBase64,
             'isOneOff': _isOneOff,

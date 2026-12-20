@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/customer_providers.dart';
 import '../../providers/product_providers.dart';
+import '../../providers/repository_providers.dart';
 import '../../providers/supplier_providers.dart';
 import '../../providers/sale_providers.dart';
 import '../../providers/payment_providers.dart';
 import '../../utils/backup_helper.dart';
 import '../../utils/excel_export_helper.dart';
+import '../../utils/offline_extension.dart';
 import 'package:intl/intl.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -28,13 +29,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _phoneController = TextEditingController();
   
   bool _saving = false;
-  late final DocumentReference<Map<String, dynamic>> _userDocRef;
+
+  DocumentReference<Map<String, dynamic>> get _userDocRef {
+    final uid = ref.read(currentUserIdProvider);
+    return FirebaseFirestore.instance.collection('users').doc(uid);
+  }
 
   @override
   void initState() {
     super.initState();
-    final user = FirebaseAuth.instance.currentUser;
-    _userDocRef = FirebaseFirestore.instance.collection('users').doc(user?.uid ?? 'anonymous');
     _loadBusinessInfo();
   }
 
@@ -47,7 +50,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _loadBusinessInfo() async {
     try {
-      final snap = await _userDocRef.get();
+      final snap = await _userDocRef.getOfflineSafe();
+      if (!mounted) return;
       if (snap.exists && snap.data() != null) {
         final data = snap.data()!;
         _nameController.text = data['businessName'] as String? ?? '';
@@ -57,6 +61,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _phoneController.text = FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
       }
     } catch (e) {
+      debugPrint('Failed to load business info: $e');
+      if (!mounted) return;
       // Fallback defaults
       _nameController.text = 'PapaDesk Accessories';
       _phoneController.text = FirebaseAuth.instance.currentUser?.phoneNumber ?? '';
@@ -71,7 +77,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'businessName': _nameController.text.trim(),
         'businessPhone': _phoneController.text.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).catchError((e) {});
+      }, SetOptions(merge: true)).catchError((e) {
+        debugPrint('Failed to save business info: $e');
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -159,6 +167,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (confirm != true) return;
     if (!mounted) return;
 
+    bool loaderShown = false;
     try {
       // 1. Trigger file picker first to keep loader from obscuring file dialog
       final result = await FilePicker.platform.pickFiles(
@@ -173,6 +182,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
 
       // 2. Show loading spinner
+      loaderShown = true;
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -204,27 +214,129 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       await BackupHelper.restoreBackupJson(jsonStr);
       if (!mounted) return;
-      
+
       // Force refresh all stream providers with restored cache records
-      ref.invalidate(customersProvider);
-      ref.invalidate(productsProvider);
-      ref.invalidate(suppliersProvider);
-      ref.invalidate(todaysSalesProvider);
-      ref.invalidate(recentTransactionsProvider);
+      _invalidateAllDataProviders();
 
       Navigator.pop(context); // close loader
+      loaderShown = false;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Database restored successfully! ✓ All data loaded.'),
+          content: Text('Database restored! ✓ Data will sync when online.'),
           backgroundColor: Colors.green,
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context); // close loader if it was shown
+      if (loaderShown) {
+        Navigator.pop(context); // close loader only if it was actually shown
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Restore failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _invalidateAllDataProviders() {
+    ref.invalidate(customersProvider);
+    ref.invalidate(productsProvider);
+    ref.invalidate(lowStockProductsProvider);
+    ref.invalidate(suppliersProvider);
+    ref.invalidate(todaysSalesProvider);
+    ref.invalidate(recentPaymentsStreamProvider);
+    ref.invalidate(recentSalesStreamProvider);
+    ref.invalidate(recentPurchasesStreamProvider);
+    ref.invalidate(recentTransactionsProvider);
+  }
+
+  Future<void> _confirmAndResetAllData() async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Reset & Start New?',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'This will delete all customers, products, suppliers, sales, payments, purchases, and supplier payments.\n\n'
+          'Your shop settings stay saved. We recommend exporting a backup first if you might need this data later.',
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, 'cancel'),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.pop(dialogCtx, 'backup'),
+            icon: const Icon(Icons.backup, size: 18),
+            label: const Text('Backup First'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogCtx, 'reset'),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red[700]),
+            icon: const Icon(Icons.delete_forever, size: 18),
+            label: const Text('Delete All'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    if (action == 'backup') {
+      await _exportBackup();
+      return;
+    }
+    if (action != 'reset') return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('Clearing all data...'),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final deletedCount = await BackupHelper.clearAllData();
+      if (!mounted) return;
+      _invalidateAllDataProviders();
+      Navigator.pop(context); // close loader
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            deletedCount > 0
+                ? 'Cleared $deletedCount records. Ready to start fresh ✓'
+                : 'No records found. App is already empty ✓',
+          ),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context); // close loader
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Reset failed: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -523,6 +635,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: const Text('Export Monthly Excel', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   subtitle: const Text('Pick a month and export all data as an Excel file.', style: TextStyle(fontSize: 13)),
                   onTap: _exportExcel,
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: Icon(Icons.restart_alt, color: Colors.red[700]),
+                  title: Text(
+                    'Reset / Start New',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red[700],
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Clears all demo or old data so you can start from scratch.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  onTap: _confirmAndResetAllData,
                   trailing: const Icon(Icons.chevron_right),
                 ),
               ],

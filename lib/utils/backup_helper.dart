@@ -1,11 +1,22 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
 class BackupHelper {
+  /// All business data collections included in backup, restore, and reset.
+  static const List<String> dataCollections = [
+    'customers',
+    'products',
+    'suppliers',
+    'sales',
+    'payments',
+    'purchases',
+    'supplier_payments',
+  ];
   /// Recursively converts Firestore Timestamps to epoch milliseconds for JSON serialization.
   static dynamic _serializeValue(dynamic value) {
     if (value is Timestamp) {
@@ -63,6 +74,7 @@ class BackupHelper {
       'payments': await getCollectionData('payments'),
       'purchases': await getCollectionData('purchases'),
       'suppliers': await getCollectionData('suppliers'),
+      'supplier_payments': await getCollectionData('supplier_payments'),
     };
 
     final jsonStr = jsonEncode(backupMap);
@@ -106,24 +118,83 @@ class BackupHelper {
 
         count++;
         if (count >= 400) {
-          await batch.commit();
+          // Fire-and-forget so restore succeeds immediately offline (AGENTS.md #2).
+          batch.commit().catchError((e) {
+            debugPrint('Backup restore batch failed for $collectionName: $e');
+          });
           batch = db.batch();
           count = 0;
         }
       }
 
       if (count > 0) {
-        await batch.commit();
+        batch.commit().catchError((e) {
+          debugPrint('Backup restore batch failed for $collectionName: $e');
+        });
       }
     }
 
     // Restore collections
-    await restoreCollection('customers', backupMap['customers'] ?? []);
-    await restoreCollection('products', backupMap['products'] ?? []);
-    await restoreCollection('suppliers', backupMap['suppliers'] ?? []);
-    await restoreCollection('sales', backupMap['sales'] ?? []);
-    await restoreCollection('payments', backupMap['payments'] ?? []);
-    await restoreCollection('purchases', backupMap['purchases'] ?? []);
+    for (final collectionName in dataCollections) {
+      await restoreCollection(collectionName, backupMap[collectionName] ?? []);
+    }
+  }
+
+  /// Deletes all business data documents across all collections so the app can start fresh.
+  ///
+  /// When online, fetches from server (with a short timeout) so remote demo data is included;
+  /// when offline, falls back to local cache. Batch deletes are queued fire-and-forget so
+  /// this completes immediately even without a network connection.
+  static Future<int> clearAllData() async {
+    final db = FirebaseFirestore.instance;
+    int totalDeleted = 0;
+
+    for (final collectionName in dataCollections) {
+      QuerySnapshot<Map<String, dynamic>> snap;
+      try {
+        snap = await db
+            .collection(collectionName)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint('clearAllData server fetch failed for $collectionName, using cache: $e');
+        try {
+          snap = await db
+              .collection(collectionName)
+              .get(const GetOptions(source: Source.cache));
+        } catch (cacheError) {
+          debugPrint('clearAllData cache fetch failed for $collectionName: $cacheError');
+          continue;
+        }
+      }
+
+      if (snap.docs.isEmpty) continue;
+
+      var batch = db.batch();
+      var count = 0;
+
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+        count++;
+        totalDeleted++;
+
+        if (count >= 400) {
+          batch.commit().catchError((e) {
+            debugPrint('clearAllData batch delete failed for $collectionName: $e');
+          });
+          batch = db.batch();
+          count = 0;
+        }
+      }
+
+      if (count > 0) {
+        batch.commit().catchError((e) {
+          debugPrint('clearAllData batch delete failed for $collectionName: $e');
+        });
+      }
+    }
+
+    return totalDeleted;
   }
 
   /// Exports the backup to a JSON file and opens the system share sheet.
@@ -155,6 +226,7 @@ class BackupHelper {
       'payments': await getCollectionData('payments'),
       'purchases': await getCollectionData('purchases'),
       'suppliers': await getCollectionData('suppliers'),
+      'supplier_payments': await getCollectionData('supplier_payments'),
     };
 
     final jsonStr = jsonEncode(backupMap);

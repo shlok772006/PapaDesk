@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/purchase.dart';
 import '../utils/offline_extension.dart';
 
@@ -78,7 +79,7 @@ class PurchaseRepository {
 
     // Execute batch commit in the background to prevent network latency from blocking the UI
     batch.commit().catchError((e) {
-      // Background sync handles persistence/retries automatically
+      debugPrint('PurchaseRepository.recordPurchase failed: $e');
     });
     return purchaseDocRef.id;
   }
@@ -115,7 +116,7 @@ class PurchaseRepository {
 
   /// Returns a single purchase by ID.
   Future<Purchase?> getPurchase(String id) async {
-    final doc = await _purchasesCollection.doc(id).get();
+    final doc = await _purchasesCollection.doc(id).getOfflineSafe();
     if (!doc.exists) return null;
     return Purchase.fromFirestore(doc);
   }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/supplier.dart';
 import '../models/supplier_payment.dart';
 import '../utils/offline_extension.dart';
@@ -17,7 +18,9 @@ class SupplierRepository {
   /// Uses fire-and-forget pattern for offline compatibility (AGENTS.md constraint #2).
   Future<String> addSupplier(Supplier supplier) async {
     final docRef = _collection.doc();
-    docRef.set(supplier.toFirestore()).catchError((e) {});
+    docRef.set(supplier.toFirestore()).catchError((e) {
+      debugPrint('SupplierRepository.addSupplier failed: $e');
+    });
     return docRef.id;
   }
 
@@ -39,12 +42,18 @@ class SupplierRepository {
 
   /// Updates supplier details.
   Future<void> updateSupplier(String id, Map<String, dynamic> fields) async {
-    _collection.doc(id).update(fields).catchError((e) {});
+    final safeFields = Map<String, dynamic>.from(fields)
+      ..remove('pendingAmount');
+    _collection.doc(id).update(safeFields).catchError((e) {
+      debugPrint('SupplierRepository.updateSupplier($id) failed: $e');
+    });
   }
 
   /// Deletes a supplier.
   Future<void> deleteSupplier(String id) async {
-    _collection.doc(id).delete().catchError((e) {});
+    _collection.doc(id).delete().catchError((e) {
+      debugPrint('SupplierRepository.deleteSupplier($id) failed: $e');
+    });
   }
 
   /// Records a payment made to a supplier.
@@ -60,7 +69,9 @@ class SupplierRepository {
       'pendingAmount': FieldValue.increment(-payment.amount),
     });
 
-    batch.commit().catchError((e) {});
+    batch.commit().catchError((e) {
+      debugPrint('SupplierRepository.recordSupplierPayment failed: $e');
+    });
     return paymentDocRef.id;
   }
 

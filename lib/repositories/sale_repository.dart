@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/sale.dart';
 import '../utils/offline_extension.dart';
 
@@ -42,11 +43,16 @@ class SaleRepository {
     final saleDocRef = _salesCollection.doc();
     batch.set(saleDocRef, sale.toFirestore());
 
-    // 2. Decrement stock for each product in the sale.
+    // 2. Decrement stock for each product in the sale (aggregate duplicate productIds).
+    final qtyByProduct = <String, int>{};
     for (final item in sale.items) {
-      final productRef = _firestore.collection('products').doc(item.productId);
+      qtyByProduct[item.productId] =
+          (qtyByProduct[item.productId] ?? 0) + item.quantity;
+    }
+    for (final entry in qtyByProduct.entries) {
+      final productRef = _firestore.collection('products').doc(entry.key);
       batch.update(productRef, {
-        'currentStock': FieldValue.increment(-item.quantity),
+        'currentStock': FieldValue.increment(-entry.value),
       });
     }
 
@@ -63,7 +69,7 @@ class SaleRepository {
     // 4. Commit — works offline, queues locally.
     // Execute batch commit in the background to prevent network latency from blocking the UI
     batch.commit().catchError((e) {
-      // Background sync handles persistence/retries automatically
+      debugPrint('SaleRepository.recordSale failed: $e');
     });
     return saleDocRef.id;
   }
@@ -119,11 +125,16 @@ class SaleRepository {
     final saleDocRef = _salesCollection.doc(sale.id);
     batch.delete(saleDocRef);
 
-    // 2. Increment stock back (reversing the decrement).
+    // 2. Increment stock back (aggregate duplicate productIds).
+    final qtyByProduct = <String, int>{};
     for (final item in sale.items) {
-      final productRef = _firestore.collection('products').doc(item.productId);
+      qtyByProduct[item.productId] =
+          (qtyByProduct[item.productId] ?? 0) + item.quantity;
+    }
+    for (final entry in qtyByProduct.entries) {
+      final productRef = _firestore.collection('products').doc(entry.key);
       batch.update(productRef, {
-        'currentStock': FieldValue.increment(item.quantity),
+        'currentStock': FieldValue.increment(entry.value),
       });
     }
 
@@ -137,7 +148,7 @@ class SaleRepository {
 
     // 4. Commit batch in background.
     batch.commit().catchError((e) {
-      // Log/handles background errors
+      debugPrint('SaleRepository.deleteSale(${sale.id}) failed: $e');
     });
   }
 }

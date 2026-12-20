@@ -142,13 +142,18 @@ final recentTransactionsProvider = Provider<AsyncValue<List<CashTransaction>>>((
   // 3. Purchase Cash Outflows (actual paidAmount, not totalCost)
   for (final pur in purchases) {
     if (pur.paidAmount > 0) {
-      final itemsSummary = pur.items.length == 1
-          ? 'Product Purchase'
-          : '${pur.items.length} items purchased';
+      final isOneOff = pur.supplierId.isEmpty;
+      final itemsSummary = isOneOff
+          ? 'One-off item (${pur.paymentMethod.toUpperCase()})'
+          : (pur.items.length == 1
+              ? 'Product Purchase'
+              : '${pur.items.length} items purchased');
       list.add(CashTransaction(
         id: pur.id,
-        title: 'Purchase Outflow',
-        partyName: supplierMap[pur.supplierId] ?? 'Unknown Supplier',
+        title: isOneOff ? 'One-Off Purchase' : 'Purchase Outflow',
+        partyName: isOneOff
+            ? 'One-Off Item'
+            : (supplierMap[pur.supplierId] ?? 'Unknown Supplier'),
         date: pur.purchaseDate,
         amount: -pur.paidAmount, // Negative for cash outflow
         type: TransactionType.purchase,

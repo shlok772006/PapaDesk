@@ -7,8 +7,6 @@ import '../../models/product.dart';
 import '../../providers/payment_providers.dart';
 import '../../providers/supplier_providers.dart';
 import '../../providers/product_providers.dart';
-import '../../providers/role_provider.dart';
-import 'new_purchase_screen.dart';
 import 'package:printing/printing.dart';
 import '../../utils/invoice_helper.dart';
 
@@ -21,7 +19,6 @@ class PurchasesScreen extends ConsumerWidget {
 
     final currencyFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final dateFormat = DateFormat('dd MMM, hh:mm a');
-    final isAdmin = ref.watch(isAdminProvider).value ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -52,7 +49,7 @@ class PurchasesScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Tap + to record stock inward',
+                    'Record a purchase from the Inventory tab',
                     style: TextStyle(fontSize: 16, color: Colors.grey[400]),
                   ),
                 ],
@@ -74,23 +71,6 @@ class PurchasesScreen extends ConsumerWidget {
           );
         },
       ),
-      floatingActionButton: isAdmin
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'purchases_fab',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const NewPurchaseScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.add, size: 28),
-              label: const Text(
-                'New Purchase',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
     );
   }
 }
@@ -111,16 +91,18 @@ class _PurchaseTile extends ConsumerWidget {
     final suppliersAsync = ref.watch(suppliersProvider);
     final productsAsync = ref.watch(productsProvider);
 
-    final supplierName = suppliersAsync.maybeWhen(
-      data: (list) {
-        final supplier = list.firstWhere(
-          (s) => s.id == purchase.supplierId,
-          orElse: () => Supplier(id: '', name: 'Unknown Supplier', phone: ''),
-        );
-        return supplier.name;
-      },
-      orElse: () => 'Loading...',
-    );
+    final supplierName = purchase.supplierId.isEmpty
+        ? 'One-Off Purchase'
+        : suppliersAsync.maybeWhen(
+            data: (list) {
+              final supplier = list.firstWhere(
+                (s) => s.id == purchase.supplierId,
+                orElse: () => Supplier(id: '', name: 'Unknown Supplier', phone: ''),
+              );
+              return supplier.name;
+            },
+            orElse: () => 'Loading...',
+          );
 
     // Build items description list
     final List<String> itemNames = [];

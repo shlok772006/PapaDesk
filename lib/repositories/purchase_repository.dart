@@ -94,6 +94,39 @@ class PurchaseRepository {
     return purchaseDocRef.id;
   }
 
+  /// Records a cash outflow for a newly created one-off/second-hand product.
+  ///
+  /// Does NOT increment `currentStock` (already set to 1 when the product is
+  /// created) and does NOT update any supplier balance. Offline-safe.
+  Future<String> recordOneOffOutflow({
+    required String productId,
+    required double unitCost,
+    required String createdBy,
+    String paymentMethod = 'cash',
+  }) async {
+    final docRef = _purchasesCollection.doc();
+    final purchase = Purchase(
+      id: docRef.id,
+      supplierId: '',
+      purchaseDate: DateTime.now(),
+      items: [
+        PurchaseItem(
+          productId: productId,
+          quantity: 1,
+          unitCost: unitCost,
+        ),
+      ],
+      totalCost: unitCost,
+      paidAmount: unitCost,
+      paymentMethod: paymentMethod,
+      createdBy: createdBy,
+    );
+    docRef.set(purchase.toFirestore()).catchError((e) {
+      debugPrint('PurchaseRepository.recordOneOffOutflow failed: $e');
+    });
+    return docRef.id;
+  }
+
   /// Returns a live stream of purchases for a specific supplier,
   /// ordered by date (newest first).
   Stream<List<Purchase>> getPurchasesForSupplier(String supplierId) {

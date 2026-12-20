@@ -73,7 +73,9 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
     final purchasePrice = double.tryParse(_purchasePriceController.text) ?? 0.0;
     const sellingPrice = 0.0;
     final minStock = int.tryParse(_minStockController.text) ?? 5;
-    final initialStock = int.tryParse(_initialStockController.text) ?? 0;
+    final initialStock = (!isEdit && _isOneOff)
+        ? 1
+        : (int.tryParse(_initialStockController.text) ?? 0);
 
     final repo = ref.read(productRepositoryProvider);
 
@@ -102,7 +104,15 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
           imageBase64: _imageBase64,
           isOneOff: _isOneOff,
         );
-        await repo.addProduct(newProduct);
+        final productId = await repo.addProduct(newProduct);
+        if (_isOneOff && purchasePrice > 0) {
+          final userId = ref.read(currentUserIdProvider);
+          await ref.read(purchaseRepositoryProvider).recordOneOffOutflow(
+                productId: productId,
+                unitCost: purchasePrice,
+                createdBy: userId,
+              );
+        }
       }
 
       if (mounted) {
@@ -365,6 +375,11 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
                   _isOneOff = value;
                   if (value) {
                     _minStockController.text = '0';
+                    if (!isEdit) {
+                      _initialStockController.text = '1';
+                    }
+                  } else if (!isEdit) {
+                    _initialStockController.text = '0';
                   }
                 });
               },
@@ -399,23 +414,27 @@ class _AddEditProductScreenState extends ConsumerState<AddEditProductScreen> {
                   ),
                 ),
                 const SizedBox(width: 16),
-                // Initial Stock (Create-only)
+                // Initial Stock (Create-only; frozen at 1 for one-off items)
                 Expanded(
                   child: TextFormField(
                     controller: _initialStockController,
-                    enabled: !isEdit,
+                    enabled: !isEdit && !_isOneOff,
                     decoration: InputDecoration(
-                      labelText: isEdit ? 'Stock (Read Only)' : 'Initial Stock',
+                      labelText: isEdit
+                          ? 'Stock (Read Only)'
+                          : (_isOneOff ? 'Initial Stock (Fixed)' : 'Initial Stock'),
                       suffixText: 'pcs',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      helperText: isEdit ? 'Changed via Sales/Purchases' : null,
+                      helperText: isEdit
+                          ? 'Changed via Sales/Purchases'
+                          : (_isOneOff ? 'Fixed at 1 for one-off' : null),
                     ),
                     style: const TextStyle(fontSize: 18),
                     keyboardType: TextInputType.number,
                     validator: (value) {
-                      if (!isEdit) {
+                      if (!isEdit && !_isOneOff) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Enter stock';
                         }

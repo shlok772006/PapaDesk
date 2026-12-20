@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../providers/product_providers.dart';
 import '../../providers/role_provider.dart';
 import 'add_edit_product_screen.dart';
+import '../purchases/new_purchase_screen.dart';
 import '../purchases/purchases_screen.dart';
 import '../../widgets/product_image_widget.dart';
 
@@ -42,6 +43,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               );
             },
           ),
+          if (!isAdmin)
+            IconButton(
+              icon: const Icon(Icons.add_box_outlined),
+              tooltip: 'Add Product',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AddEditProductScreen(),
+                  ),
+                );
+              },
+            ),
         ],
       ),
       body: Column(
@@ -246,13 +259,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const AddEditProductScreen(),
+                    builder: (_) => const NewPurchaseScreen(),
                   ),
                 );
               },
               icon: const Icon(Icons.add, size: 28),
               label: const Text(
-                'Add Product',
+                'New Purchase',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
